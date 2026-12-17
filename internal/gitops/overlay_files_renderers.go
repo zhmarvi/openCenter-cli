@@ -56,6 +56,20 @@ func kubePrometheusStackOverlayFilesRenderer(cfg v2.Config) (map[string]string, 
 	return files, nil
 }
 
+func headlampOverlayFilesRenderer(cfg v2.Config) (map[string]string, error) {
+	for _, serviceName := range []string{"gateway", "gateway-api"} {
+		service, enabled := cfg.OpenCenter.Services[serviceName]
+		if !enabled || IsServiceDisabled(service) {
+			return nil, nil
+		}
+	}
+	content, err := renderOverlayTemplate(headlampHTTPRouteTemplate, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{"headlamp-http-route.yaml": content}, nil
+}
+
 func longhornOverlayFilesRenderer(cfg v2.Config) (map[string]string, error) {
 	files := map[string]string{}
 
@@ -356,6 +370,27 @@ spec:
       backendRefs:
         - group: ""
           kind: Service
-          name: kube-prometheus-stack-grafana
+          name: observability-kube-prometheus-stack-grafana
+          port: 80
+`
+
+const headlampHTTPRouteTemplate = `---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: headlamp-gateway-route
+  namespace: {{ (index .OpenCenter.Services "headlamp").Namespace | default "headlamp" }}
+spec:
+  hostnames:
+    - {{ (index .OpenCenter.Services "headlamp").Hostname | default (printf "headlamp.%s" .OpenCenter.Cluster.ClusterFQDN) | quote }}
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: rmpk-gateway
+      namespace: rackspace-system
+      sectionName: headlamp-https
+  rules:
+    - backendRefs:
+        - name: headlamp
           port: 80
 `

@@ -207,6 +207,12 @@ func buildAutoServiceContextWithArtifacts(serviceName string, base *services.Bas
 			extraDeps = append(extraDeps, cd.Name)
 		}
 	}
+	overrideDeps := append([]string{}, spec.OverrideDependsOn...)
+	for _, cd := range spec.ConditionalOverrideDependencies {
+		if svc, exists := cfg.OpenCenter.Services[cd.WhenEnabled]; exists && !IsServiceDisabled(svc) {
+			overrideDeps = append(overrideDeps, cd.Name)
+		}
+	}
 
 	generatedResourceFiles := append([]string{}, spec.GeneratedResourceFiles...)
 	if secretArtifactTargetMaterialized(cfg, serviceName, artifacts) && !containsString(generatedResourceFiles, "secret.yaml") {
@@ -234,7 +240,7 @@ func buildAutoServiceContextWithArtifacts(serviceName string, base *services.Bas
 		EnterpriseRegistry:     spec.EnterpriseRegistry,
 		GeneratedResourceFiles: generatedResourceFiles,
 		ExtraDependencies:      extraDeps,
-		OverrideDependsOn:      append([]string{}, spec.OverrideDependsOn...),
+		OverrideDependsOn:      overrideDeps,
 		OverrideValues:         spec.OverrideValues,
 		OverrideValuesRenderer: spec.OverrideValuesRenderer,
 		KustomizationContent:   spec.KustomizationContent,

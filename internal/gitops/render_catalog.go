@@ -23,20 +23,21 @@ type RenderSpec struct {
 	BasePath         string
 	PostBaseStages   []postBaseStageSpec
 
-	SingleStage             bool
-	BaseOnly                bool
-	OmitTargetNamespace     bool
-	PrivilegedNamespace     bool
-	HasOverrideValues       bool
-	NamespaceStage          bool
-	KustomizationName       string
-	EnterpriseRegistry      bool
-	GeneratedResourceFiles  []string
-	ExtraDependencies       []string
-	ConditionalDependencies []catalogConditionalDependency
-	OverrideDependsOn       []string
-	OverrideValues          string
-	KustomizationContent    string
+	SingleStage                     bool
+	BaseOnly                        bool
+	OmitTargetNamespace             bool
+	PrivilegedNamespace             bool
+	HasOverrideValues               bool
+	NamespaceStage                  bool
+	KustomizationName               string
+	EnterpriseRegistry              bool
+	GeneratedResourceFiles          []string
+	ExtraDependencies               []string
+	ConditionalDependencies         []catalogConditionalDependency
+	OverrideDependsOn               []string
+	ConditionalOverrideDependencies []catalogConditionalDependency
+	OverrideValues                  string
+	KustomizationContent            string
 
 	OverrideValuesRenderer OverrideValuesRenderer
 	OverlayFilesRenderer   OverlayFilesRenderer
@@ -99,6 +100,8 @@ func newBuiltInRenderCatalog() RenderCatalog {
 			ServiceName: "headlamp", DefaultNamespace: "headlamp", HasOverrideValues: true,
 			SourceName: "opencenter-headlamp", SourceGroup: "headlamp", EmitSource: true,
 			BasePath: "applications/base/services/headlamp", OverrideValuesRenderer: templateRenderer(headlampTemplate),
+			OverlayFilesRenderer:            headlampOverlayFilesRenderer,
+			ConditionalOverrideDependencies: []catalogConditionalDependency{{Name: "envoy-gateway-api-base", WhenEnabled: "gateway-api"}},
 		},
 		{
 			ServiceName: "postgres-operator", DefaultNamespace: "postgres-operator", HasOverrideValues: true,

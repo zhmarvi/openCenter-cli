@@ -1,3 +1,11 @@
+{{- $headlamp := index .OpenCenter.Services "headlamp" -}}
+{{- $keycloak := index .OpenCenter.Services "keycloak" -}}
+{{- $oidc := .OpenCenter.Cluster.Kubernetes.OIDC -}}
+{{- $oidcEnabled := or $oidc.Enabled (and $headlamp $headlamp.Enabled $keycloak $keycloak.Enabled) -}}
+{{- $realmHost := printf "auth.%s" .OpenCenter.Cluster.ClusterFQDN -}}
+{{- if $keycloak -}}
+  {{- $realmHost = $keycloak.Hostname | default $realmHost -}}
+{{- end -}}
 locals {
   # Cluster identification
   cluster_name                            = "{{ .OpenCenter.Cluster.ClusterName }}"
@@ -42,16 +50,16 @@ locals {
   kubelet_rotate_server_certificates      = {{ .OpenCenter.Cluster.Kubernetes.KubeletRotateServerCerts | default false }}
   os_hardening_enabled                    = {{ .OpenCenter.Infrastructure.Networking.Security.OSHardening | default true }}
 
-  {{- if .OpenCenter.Cluster.Kubernetes.OIDC.Enabled }}
+  {{- if $oidcEnabled }}
   # OIDC authentication settings
-  kube_oidc_auth_enabled                 = {{ .OpenCenter.Cluster.Kubernetes.OIDC.Enabled | default true }}
-  kube_oidc_url                          = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCURL | default "" }}"
-  kube_oidc_client_id                    = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCClientID | default "opencenter" }}"
-  kube_oidc_ca_file                      = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCCAFile | default "/etc/ssl/certs/ca-certificates.crt" }}"
-  kube_oidc_username_claim               = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCUsernameClaim | default "preferred_username" }}"
-  kube_oidc_username_prefix              = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCUsernamePrefix | default "oidc:" }}"
-  kube_oidc_groups_claim                 = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCGroupsClaim | default "groups" }}"
-  kube_oidc_groups_prefix                = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCGroupsPrefix | default "oidc:" }}"
+  kube_oidc_auth_enabled                 = true
+  kube_oidc_url                          = {{ coalesce $oidc.KubeOIDCURL (and $oidc.Enabled $oidc.IssuerURL) (printf "https://%s/realms/opencenter" $realmHost) | toJson }}
+  kube_oidc_client_id                    = {{ coalesce $oidc.KubeOIDCClientID (and $oidc.Enabled $oidc.ClientID) "opencenter" | toJson }}
+  kube_oidc_ca_file                      = {{ $oidc.KubeOIDCCAFile | toJson }}
+  kube_oidc_username_claim               = {{ coalesce $oidc.KubeOIDCUsernameClaim (and $oidc.Enabled $oidc.UsernameClaim) "preferred_username" | toJson }}
+  kube_oidc_username_prefix              = {{ $oidc.KubeOIDCUsernamePrefix | default "oidc:" | toJson }}
+  kube_oidc_groups_claim                 = {{ coalesce $oidc.KubeOIDCGroupsClaim (and $oidc.Enabled $oidc.GroupsClaim) "groups" | toJson }}
+  kube_oidc_groups_prefix                = {{ $oidc.KubeOIDCGroupsPrefix | default "oidc:" | toJson }}
   {{- else }}
   kube_oidc_auth_enabled                 = false
   {{- end }}
@@ -167,7 +175,7 @@ module "kubespray-cluster" {
   # Load balancer configuration
   use_octavia                             = local.use_octavia
   
-  {{- if .OpenCenter.Cluster.Kubernetes.OIDC.Enabled }}
+  {{- if $oidcEnabled }}
   # OIDC authentication
   kube_oidc_auth_enabled                  = local.kube_oidc_auth_enabled
   kube_oidc_url                           = local.kube_oidc_url

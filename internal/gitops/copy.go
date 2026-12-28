@@ -234,6 +234,7 @@ func renderTemplateAtomic(path, dst string, cfg v2.Config, workspace *GitOpsWork
 
 	funcMap["fqdn"] = clusterFQDNFunc(cfg)
 	funcMap["cluster_fqdn"] = clusterFQDNFunc(cfg)
+	funcMap["kubernetesOIDC"] = func() v2.OIDCConfig { return kubernetesOIDCSettings(cfg) }
 
 	// defaultIssuer resolves the ClusterIssuer a service Certificate should
 	// reference when the service does not pin its own. Exposed so a service

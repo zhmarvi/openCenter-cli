@@ -1,3 +1,4 @@
+{{- $oidc := kubernetesOIDC -}}
 locals {
   # this will be the user's name and the DNS zone prefix
   cluster_name                            = "{{ .OpenCenter.Cluster.ClusterName }}"
@@ -34,17 +35,16 @@ locals {
   kubelet_rotate_server_certificates      = {{ .OpenCenter.Cluster.Kubernetes.KubeletRotateServerCerts | default false }}
   os_hardening_enabled                    = {{ if .OpenCenter.Infrastructure.Networking.Security.OSHardening }}true{{ else }}false{{ end }}
 
-  {{- if .OpenCenter.Cluster.Kubernetes.OIDC.Enabled }}
-  #OIDC Settings
-  kube_oidc_auth_enabled                 = {{ .OpenCenter.Cluster.Kubernetes.OIDC.Enabled | default true }}
-  kube_oidc_url                          = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCURL | default "" }}"
-  kube_oidc_client_id                    = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCClientID | default "opencenter" }}"
-  # Optional settings for OIDC
-  kube_oidc_ca_file                      = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCCAFile | default "/etc/ssl/certs/ca-certificates.crt" }}"
-  kube_oidc_username_claim               = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCUsernameClaim | default "preferred_username" }}"
-  kube_oidc_username_prefix              = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCUsernamePrefix | default "oidc:" }}"
-  kube_oidc_groups_claim                 = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCGroupsClaim | default "groups" }}"
-  kube_oidc_groups_prefix                = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.KubeOIDCGroupsPrefix | default "oidc:" }}"
+  {{- if $oidc.Enabled }}
+  # OIDC authentication settings
+  kube_oidc_auth_enabled                 = true
+  kube_oidc_url                          = {{ $oidc.KubeOIDCURL | toJson }}
+  kube_oidc_client_id                    = {{ $oidc.KubeOIDCClientID | toJson }}
+  kube_oidc_ca_file                      = {{ $oidc.KubeOIDCCAFile | toJson }}
+  kube_oidc_username_claim               = {{ $oidc.KubeOIDCUsernameClaim | toJson }}
+  kube_oidc_username_prefix              = {{ $oidc.KubeOIDCUsernamePrefix | toJson }}
+  kube_oidc_groups_claim                 = {{ $oidc.KubeOIDCGroupsClaim | toJson }}
+  kube_oidc_groups_prefix                = {{ $oidc.KubeOIDCGroupsPrefix | toJson }}
   {{- else }}
   kube_oidc_auth_enabled                 = false
   {{- end }}
@@ -151,7 +151,7 @@ module "kubespray-cluster" {
   windows_nodes                           = local.windows_nodes
   ssh_key_path                            = local.ssh_key_path
   use_octavia                             = local.use_octavia
-  {{- if .OpenCenter.Cluster.Kubernetes.OIDC.Enabled }}
+  {{- if $oidc.Enabled }}
   kube_oidc_auth_enabled                  = local.kube_oidc_auth_enabled
   kube_oidc_url                           = local.kube_oidc_url
   kube_oidc_client_id                     = local.kube_oidc_client_id

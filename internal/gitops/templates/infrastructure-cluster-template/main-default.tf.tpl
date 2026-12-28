@@ -1,3 +1,4 @@
+{{- $oidc := kubernetesOIDC -}}
 locals {
   # this will be the user's name and the DNS zone prefix
   cluster_name                            = "{{ .OpenCenter.Cluster.ClusterName }}"
@@ -145,18 +146,16 @@ locals {
   kubelet_rotate_server_certificates      = false
   os_hardening_enabled                    = {{ if .OpenCenter.Infrastructure.Networking.Security.OSHardening }}true{{ else }}false{{ end }}
 
-  {{- if .OpenCenter.Cluster.Kubernetes.OIDC.Enabled }}
-  #OIDC Settings
-  kube_oidc_auth_enabled                 = {{ .OpenCenter.Cluster.Kubernetes.OIDC.Enabled | default true }}
-  kube_oidc_url                          = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.IssuerURL | default "https://auth.gdo.prod.dfw3.k8s.opencenter.cloud/realms/opencenter" }}"
-  kube_oidc_client_id                    = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.ClientID | default "opencenter" }}"
-  # Optional settings fo OIDC
-  kube_oidc_ca_file                      = "/etc/ssl/certs/ca-certificates.crt"
-  kube_oidc_username_claim               = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.UsernameClaim | default "preferred_username" }}"
-  kube_oidc_username_prefix              = "oidc:"
-  kube_oidc_groups_claim                 = "{{ .OpenCenter.Cluster.Kubernetes.OIDC.GroupsClaim | default "groups" }}"
-  kube_oidc_groups_prefix                = "oidc:"
-  {{- else }}
+  {{- if $oidc.Enabled }}
+  # OIDC authentication settings
+  kube_oidc_auth_enabled                 = true
+  kube_oidc_url                          = {{ $oidc.KubeOIDCURL | toJson }}
+  kube_oidc_client_id                    = {{ $oidc.KubeOIDCClientID | toJson }}
+  kube_oidc_ca_file                      = {{ $oidc.KubeOIDCCAFile | toJson }}
+  kube_oidc_username_claim               = {{ $oidc.KubeOIDCUsernameClaim | toJson }}
+  kube_oidc_username_prefix              = {{ $oidc.KubeOIDCUsernamePrefix | toJson }}
+  kube_oidc_groups_claim                 = {{ $oidc.KubeOIDCGroupsClaim | toJson }}
+  kube_oidc_groups_prefix                = {{ $oidc.KubeOIDCGroupsPrefix | toJson }}
   {{- end }}
 
   # Interface kube-vip binds the control-plane VIP to. When empty, kube-vip auto-detects.
@@ -433,7 +432,7 @@ module "kubespray-cluster" {
   {{- end }}
   use_octavia                             = local.use_octavia
 {{- end }}
-  {{- if .OpenCenter.Cluster.Kubernetes.OIDC.Enabled }}
+  {{- if $oidc.Enabled }}
   kube_oidc_auth_enabled                  = local.kube_oidc_auth_enabled
   kube_oidc_url                           = local.kube_oidc_url
   kube_oidc_client_id                     = local.kube_oidc_client_id
